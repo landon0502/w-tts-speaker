@@ -1,0 +1,73 @@
+/**
+ * 鸿蒙（HarmonyOS）平台 TTS 实现
+ * 基于 @ohos.ai.textToSpeech 系统 API
+ */
+import { textToSpeech } from "@ohos.ai.textToSpeech";
+/* 引入 interface.uts 文件中定义的变量 */
+import { TSpeakResult, TtsSpeakerOptions } from '../interface.uts';
+
+export class TtsSpeaker {
+    private engine : textToSpeech.TextToSpeechEngine | null = null;
+    private language : string = "zh-CN";
+    private isInitialized : boolean = false;
+
+    constructor(options : TtsSpeakerOptions) {
+        // 语言映射
+        this.language = {
+            "ZH": "zh-CN",
+            "EN": "en-US"
+        }[options.language] as string
+
+        const { callback } = options
+
+        try {
+            // 创建 TTS 引擎
+            this.engine = textToSpeech.createEngine({
+                language: this.language,
+                // 使用同步模式播报
+                speakMode: textToSpeech.SpeakMode.SPEAK_MODE_SYNC
+            });
+
+            // 监听初始化完成事件
+            this.engine.on('init', () => {
+                this.isInitialized = true;
+                callback?.({ success: 0, message: 'TTS 初始化成功' });
+            });
+
+            // 监听播报完成事件
+            this.engine.on('speakFinish', () => {
+                console.log('TTS 播报完成');
+            });
+
+            // 监听错误事件
+            this.engine.on('error', (err) => {
+                console.error('TTS 错误:', err);
+            });
+        } catch (error) {
+            callback?.({ success: -1, message: 'TTS 初始化失败: ' + error });
+        }
+    }
+
+    async speechMessage(msg : string): Promise<void> {
+        if (this.engine == null || !this.isInitialized) {
+            console.error('TTS 引擎未初始化');
+            return;
+        }
+        try {
+            // 设置语音参数并播报
+            const speakParams : textToSpeech.SpeakParams = {
+                text: msg,
+                utteranceId: Date.now().toString()
+            };
+            this.engine.speak(speakParams);
+        } catch (error) {
+            console.error('语音播报错误:', error);
+        }
+    }
+
+    stopSpeech() : void {
+        if (this.engine != null) {
+            this.engine.stop();
+        }
+    }
+}

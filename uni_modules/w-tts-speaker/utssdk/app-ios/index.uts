@@ -1,0 +1,52 @@
+import { UTSiOS } from "DCloudUTSFoundation"
+import { AVSpeechSynthesizer, AVSpeechUtterance, AVSpeechSynthesisVoice, AVSpeechUtteranceDefaultSpeechRate, AVSpeechBoundary, AVAudioSession } from "AVFoundation"
+/* 引入 interface.uts 文件中定义的变量 */
+import { TSpeakResult, TtsSpeakerOptions } from '../interface.uts';
+
+export class TtsSpeaker {
+	speaker : AVSpeechSynthesizer = new AVSpeechSynthesizer();
+	audioSession = new AVAudioSession.sharedInstance() //语音引擎
+	language: string = "zh-CN"
+	constructor(options : TtsSpeakerOptions) {
+		this.language = {
+			"ZH": "zh-CN",
+			"EN": "en-US"
+		}[options.language] as string
+		const { callback } = options
+		const callbackFunc = function (params : TSpeakResult) {
+			callback?.(params)
+		}
+		// this.speaker.delegate = new SpeechDelegate()
+		try {
+
+			callbackFunc({
+				success: 0,
+				message: "初始化成功"
+			})
+		} catch (error) {
+			//TODO handle the exception
+			callbackFunc({
+				success: -1,
+				message: error.toString()
+			})
+		}
+		
+	}
+	speechMessage(msg: string) {
+		try {
+			UTSiOS.try(this.audioSession.setCategory(AVAudioSession.Category.ambient)) 
+			let utterance = new AVSpeechUtterance(string = msg);
+			utterance.voice = new AVSpeechSynthesisVoice(language = this.language)
+			utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+			this.speaker.speak(utterance);
+		} catch (error) {
+			//TODO handle the exception
+			console.log('speechMessage errror', error.toString())
+		}
+		
+	}
+	// 停止
+	stopSpeech() {
+		this.speaker.stopSpeaking(at = AVSpeechBoundary.immediate)
+	}
+}

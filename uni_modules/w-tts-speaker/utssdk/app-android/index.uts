@@ -1,0 +1,52 @@
+/**
+ * 引用 Android 系统库，示例如下：
+ * import { Context } from "android.content.Context";
+ * [可选实现，按需引入]
+ */
+import { UTSAndroid } from "io.dcloud.uts";
+import Locale from "java.util.Locale";
+import TextToSpeech from "android.speech.tts.TextToSpeech";
+/* 引入 interface.uts 文件中定义的变量 */
+import { TtsSpeakerOptions } from '../interface.uts';
+
+export class TtsSpeaker {
+	speaker : TextToSpeech | null = null;
+	utteranceId = ""; // 一个唯一的ID用于识别utterance
+	constructor(options : TtsSpeakerOptions) {
+		let language = {
+			"ZH": Locale.CHINA,
+			"EN": Locale.ENGLISH
+		}[options.language] as Locale
+		const { callback } = options
+		const context = UTSAndroid.getAppContext();
+		this.speaker = new TextToSpeech(context, new TextToSpeech.OnInitListener(function (status : Int) {
+			if (status === TextToSpeech.SUCCESS) {
+				// 设置语言为中文  
+				const result = this.speaker?.setLanguage(language);
+				if(result === TextToSpeech.LANG_MISSING_DATA){
+					callback?.({ success: status as number, message: '语言数据丢失' });
+				} else if (result === TextToSpeech.LANG_NOT_SUPPORTED) {
+					callback?.({ success: status as number, message: '不支持该语言' });
+				} else {
+					callback?.({ success: status as number, message: 'TTS 初始化成功' });
+				}
+			} else {
+				callback?.({ success: status as number, message: 'TTS 初始化失败' });
+			}
+		}));
+	}
+
+	async speechMessage(msg : string): Promise<void> {
+		let speaker = this.speaker
+		const params = new Map<string, string>();
+		// 设置utteranceId以便于识别是哪个任务完成了或出错
+		params.set(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, this.utteranceId); 
+		if (speaker != null) {
+			speaker.speak(msg,
+				TextToSpeech.QUEUE_FLUSH, params);
+		}
+	}
+	stopSpeech() {
+		this.speaker?.stop()
+	}
+}

@@ -1,0 +1,14 @@
+export type TSpeakResult = {  
+    success : number  
+    message : string  
+}  
+
+export type TSpeakInitParams = {  
+    lang : string  
+    country : string  
+    speechRate?: number  
+}
+
+export type TtsCallback = (res : TSpeakResult) => void
+
+export type TtsSpeakerOptions = { callback?: TtsCallback | null, language: "ZH" | "EN" | string }
