@@ -4,15 +4,21 @@
  * [可选实现，按需引入]
  */
 import { UTSAndroid } from "io.dcloud.uts";
+import Context from "android.content.Context";
+import AudioManager from "android.media.AudioManager";
 import Locale from "java.util.Locale";
 import TextToSpeech from "android.speech.tts.TextToSpeech";
 /* 引入 interface.uts 文件中定义的变量 */
-import { TtsSpeakerOptions } from '../interface.uts';
+import { TtsSpeakerOptions, TSpeechOptions } from '../interface.uts';
 
 export class TtsSpeaker {
 	speaker : TextToSpeech | null = null;
 	utteranceId = ""; // 一个唯一的ID用于识别utterance
+	defaultSpeechRate : number = 1.0; // 默认语速（倍率），1.0 为正常语速
+	alwaysPlay : boolean = false; // true=静音也播报，false=静音状态下跳过播报
 	constructor(options : TtsSpeakerOptions) {
+		this.defaultSpeechRate = options.speechRate ?? 1.0;
+		this.alwaysPlay = options.alwaysPlay ?? false;
 		let language = {
 			"ZH": Locale.CHINA,
 			"EN": Locale.ENGLISH
@@ -21,14 +27,16 @@ export class TtsSpeaker {
 		const context = UTSAndroid.getAppContext();
 		this.speaker = new TextToSpeech(context, new TextToSpeech.OnInitListener(function (status : Int) {
 			if (status === TextToSpeech.SUCCESS) {
-				// 设置语言为中文  
+				// 设置语言
 				const result = this.speaker?.setLanguage(language);
 				if(result === TextToSpeech.LANG_MISSING_DATA){
-					callback?.({ success: status as number, message: '语言数据丢失' });
+					callback?.({ success: -1, message: '语言数据丢失' });
 				} else if (result === TextToSpeech.LANG_NOT_SUPPORTED) {
-					callback?.({ success: status as number, message: '不支持该语言' });
+					callback?.({ success: -1, message: '不支持该语言' });
 				} else {
-					callback?.({ success: status as number, message: 'TTS 初始化成功' });
+					// 引擎就绪后应用默认语速
+					this.speaker?.setSpeechRate(clampRate(this.defaultSpeechRate));
+					callback?.({ success: 0, message: 'TTS 初始化成功' });
 				}
 			} else {
 				callback?.({ success: status as number, message: 'TTS 初始化失败' });
@@ -36,12 +44,57 @@ export class TtsSpeaker {
 		}));
 	}
 
-	async speechMessage(msg : string): Promise<void> {
+	/**
+	 * 设置默认语速（倍率），1.0 为正常，范围建议 0.5~2.0，越界自动 clamp
+	 */
+	setSpeechRate(rate : number) : void {
+		this.defaultSpeechRate = rate;
+		if (this.speaker != null) {
+			this.speaker.setSpeechRate(clampRate(rate));
+		}
+	}
+
+	/**
+	 * 判断设备是否处于静音状态（铃声静音/振动，或媒体音量为零）
+	 */
+	private isDeviceSilent() : boolean {
+		const context = UTSAndroid.getAppContext()
+		if (context == null) {
+			return false
+		}
+		const audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+		if (audioManager == null) {
+			return false
+		}
+		// 铃声静音或振动（RINGER_MODE_NORMAL = 2）
+		if (audioManager.getRingerMode() !== AudioManager.RINGER_MODE_NORMAL) {
+			return true
+		}
+		// 媒体音量为零
+		if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) <= 0) {
+			return true
+		}
+		return false
+	}
+
+	/**
+	 * @param msg 播报文本
+	 * @param options 可选，单次临时语速 { speechRate }
+	 */
+	async speechMessage(msg : string, options : TSpeechOptions | null = null): Promise<void> {
+		// 未开启 alwaysPlay 且设备处于静音状态时，跳过播报
+		if (!this.alwaysPlay && this.isDeviceSilent()) {
+			console.log('TTS: 设备处于静音状态，已跳过播报（设置 alwaysPlay=true 可强制播报）');
+			return;
+		}
 		let speaker = this.speaker
 		const params = new Map<string, string>();
 		// 设置utteranceId以便于识别是哪个任务完成了或出错
-		params.set(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, this.utteranceId); 
+		params.set(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, this.utteranceId);
 		if (speaker != null) {
+			// 每次播报前设置目标语速（默认或单次覆盖），避免全局状态残留
+			const target = options != null && options.speechRate != null ? options.speechRate : this.defaultSpeechRate;
+			speaker.setSpeechRate(clampRate(target));
 			speaker.speak(msg,
 				TextToSpeech.QUEUE_FLUSH, params);
 		}
@@ -49,4 +102,9 @@ export class TtsSpeaker {
 	stopSpeech() {
 		this.speaker?.stop()
 	}
+}
+
+// 语速倍率 clamp 到 [0.5, 2.0]，返回 Float 以匹配原生 setSpeechRate(float) 参数类型
+function clampRate(rate : number) : Float {
+	return Math.min(2.0, Math.max(0.5, rate)).toFloat();
 }

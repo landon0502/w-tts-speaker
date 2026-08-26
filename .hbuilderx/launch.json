@@ -2,12 +2,25 @@
     "version" : "1.0",
     "configurations" : [
         {
-            "playground" : "standard",
+            "customPlaygroundType" : "local",
+            "iOSProjectStandardBaseHistory" : {
+                "current" : "Pandora_simulator_debug_5.24.app"
+            },
+            "playground" : "custom",
             "type" : "uni-app:app-ios_simulator"
         },
         {
             "playground" : "standard",
             "type" : "uni-app:app-android"
+        },
+        {
+            "bundleId" : "com.slgylzs.zhonglun",
+            "certificateFile" : "/Users/superhuan/Documents/work/zhonglun_project/供应链助手/ios/测试/202603/ios_dev_202603.p12",
+            "certificateProfileFile" : "/Users/superhuan/Documents/work/zhonglun_project/供应链助手/ios/测试/202603/slgylzsDevProfile.mobileprovision",
+            "customPlaygroundType" : "local",
+            "playground" : "custom",
+            "runSignStatus" : 0,
+            "type" : "uni-app:app-ios"
         }
     ]
 }

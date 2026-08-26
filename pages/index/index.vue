@@ -39,6 +39,29 @@
                 />
             </view>
 
+            <!-- 语速控制 -->
+            <view class="rate-control">
+                <view class="rate-header">
+                    <text class="label">语速：</text>
+                    <text class="rate-value">{{ speechRate.toFixed(1) }}x</text>
+                </view>
+                <slider
+                    class="rate-slider"
+                    :min="0.5"
+                    :max="2"
+                    :step="0.1"
+                    :value="speechRate"
+                    activeColor="#007aff"
+                    @change="onRateChange"
+                />
+            </view>
+
+            <!-- 静音模式行为（仅 iOS 生效） -->
+            <view class="always-play-control">
+                <text class="label">静音也出声：</text>
+                <switch :checked="alwaysPlay" @change="onAlwaysPlayChange" />
+            </view>
+
             <!-- 操作按钮 -->
             <view class="button-group">
                 <button class="btn btn-init" @click="initSpeaker" :disabled="isInited">
@@ -64,6 +87,8 @@
                 title: 'w-tts-speaker 示例',
                 language: 'ZH',
                 speakText: '你好，欢迎使用 TTS 语音播报插件！',
+                speechRate: 1,
+                alwaysPlay: false,
                 statusText: '未初始化',
                 isInited: false,
                 isSpeaking: false,
@@ -73,6 +98,28 @@
         },
         methods: {
             /**
+             * 语速滑杆变化：实时调整默认语速
+             */
+            onRateChange(e) {
+                this.speechRate = e.detail.value;
+                if (this.speaker) {
+                    this.speaker.setSpeechRate(this.speechRate);
+                }
+            },
+
+            /**
+             * 静音也出声开关（仅 iOS 生效）：需重新初始化引擎应用
+             */
+            onAlwaysPlayChange(e) {
+                this.alwaysPlay = e.detail.value;
+                if (this.isInited) {
+                    this.isInited = false;
+                    this.statusText = '配置已变更，请重新初始化';
+                    this.statusClass = 'status-default';
+                }
+            },
+
+            /**
              * 初始化 TTS 引擎
              */
             initSpeaker() {
@@ -81,6 +128,8 @@
 
                 this.speaker = new TtsSpeaker({
                     language: this.language,
+                    speechRate: this.speechRate,
+                    alwaysPlay: this.alwaysPlay,
                     callback: (res) => {
                         if (res.success === 0) {
                             this.isInited = true;
@@ -278,6 +327,34 @@
         background: #fafafa;
         box-sizing: border-box;
         margin-top: 10rpx;
+    }
+
+    /* 语速控制 */
+    .rate-control {
+        margin-bottom: 30rpx;
+    }
+
+    .rate-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10rpx;
+    }
+
+    .rate-value {
+        font-size: 28rpx;
+        color: #007aff;
+        font-weight: 600;
+    }
+
+    .rate-slider {
+        margin-top: 10rpx;
+    }
+
+    /* 静音模式行为 */
+    .always-play-control {
+        display: flex;
+        align-items: center;
+        margin-bottom: 30rpx;
     }
 
     /* 按钮组 */

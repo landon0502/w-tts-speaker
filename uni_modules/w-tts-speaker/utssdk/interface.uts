@@ -11,4 +11,7 @@ export type TSpeakInitParams = {
 
 export type TtsCallback = (res : TSpeakResult) => void
 
-export type TtsSpeakerOptions = { callback?: TtsCallback | null, language: "ZH" | "EN" | string }
+export type TtsSpeakerOptions = { callback?: TtsCallback | null, language: "ZH" | "EN" | string, speechRate?: number, alwaysPlay?: boolean }
+
+// 单次播报选项：支持临时覆盖语速
+export type TSpeechOptions = { speechRate?: number }
